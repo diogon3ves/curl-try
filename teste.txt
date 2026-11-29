@@ -1,1 +1,22 @@
-b2xhIG11bmRvIHbDo28gdG9kb3Mgc2UgZnVkZXI=
+$s = @'
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class M{[DllImport("user32.dll")]public static extern bool SetCursorPos(int X,int Y);[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,int e);public static void C(int x,int y){SetCursorPos(x,y);mouse_event(2,0,0,0,0);mouse_event(4,0,0,0,0);}}'
+$html='<html><body style="background:#111;text-align:center"><img id="i" style="max-width:95%;cursor:crosshair"><script>const i=document.getElementById("i");async function f(){try{i.src="data:image/jpeg;base64,"+await(await fetch("/f")).text()}catch(e){}setTimeout(f,250)}i.onclick=async e=>{const r=i.getBoundingClientRect();await fetch("/c",{method:"POST",body:btoa(JSON.stringify({x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}))})};f()</script></body></html>'
+$u="http://localhost:" + 8080 + "/"
+$l=New-Object System.Net.HttpListener;$l.Prefixes.Add($u);$l.Start()
+Write-Host "Rodando em $u"
+$sc=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$enc=[System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType-eq'image/jpeg'}
+$ep=New-Object System.Drawing.Imaging.EncoderParameters(1);$ep.Param=New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality,50L)
+while($l.IsListening){
+  $c=$l.GetContext();$q=$c.Request;$r=$c.Response
+  if($q.Url.AbsolutePath-eq"/"){$b=[Text.Encoding]::UTF8.GetBytes($html);$r.ContentType="text/html";$r.OutputStream.Write($b,0,$b.Length)}
+  elseif($q.Url.AbsolutePath-eq"/f"){$bmp=New-Object Drawing.Bitmap($sc.Width,$sc.Height);$g=[Drawing.Graphics]::FromImage($bmp);$g.CopyFromScreen($sc.Location,[Drawing.Point]::Empty,$sc.Size);$ms=New-Object IO.MemoryStream;$bmp.Save($ms,$enc,$ep);$b=[Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($ms.ToArray()));$g.Dispose();$bmp.Dispose();$ms.Dispose();$r.OutputStream.Write($b,0,$b.Length)}
+  elseif($q.Url.AbsolutePath-eq"/c"){$d=([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((New-Object IO.StreamReader($q.InputStream)).ReadToEnd())))|ConvertFrom-Json;[M]::C([int]($d.x*$sc.Width),[int]($d.y*$sc.Height))}
+  $r.Close()
+}
+'@
+
+$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($s))
+"[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64'))|iex" | Set-Clipboard
+Write-Host "Novo comando copiado! Aperte Ctrl+V e Enter."
